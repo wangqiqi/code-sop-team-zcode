@@ -48,7 +48,7 @@ python $sopGate <cmd> --root <项目根>
 **Python 从哪来（重要）**：脚本零依赖但必须有解释器。会话里按 `python` → `py -3` → `python3` 顺序探测（Windows 的 `python` 常只是 Microsoft Store 占位入口），能跑就用；本 skill 示例统一写 `python`。
 
 - 完全找不到解释器 → 不在闸门未跑时继续编码，显式声明「软约束降级模式」（见 `references/failure-playbook.md`）；`doctor` 会报出探测到的解释器。
-- `install-hook` 把当前解释器**绝对路径**内嵌进 git 钩子（不依赖 PATH）；仅「内嵌路径失效 + PATH 无 python」才告警软降级——显式降级而非静默放行。
+- 用户自己的终端里要跑闸门 → 用解释器绝对路径调用。`install-hook` 把当前解释器**绝对路径**内嵌进 git 钩子（不依赖 PATH）；仅「内嵌路径失效 + PATH 无 python」才告警软降级——显式降级而非静默放行。
 
 VERIFY 回退探测会用**当前解释器名**（避免只有 python3 的机器上写死 python 而失败）。
 

@@ -34,6 +34,10 @@ argument-hint-zh: 要开发的功能或要解决的问题
 bash "<插件根>/skills/sop-team/scripts/preflight.sh"
 ```
 
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "<插件根>\skills\sop-team\scripts\preflight.ps1"
+```
+
 插件根 = 技能基目录的上两级；拿不到基目录时用环境变量 `SOP_PLUGIN_ROOT`，或 glob 搜 `**/skills/sop-team/SKILL.md` 反推。脚本跑不起来时手动探测并汇报：
 
 ```bash
@@ -67,7 +71,7 @@ Phase 5 固定带一行「环境：解释器 X · 脚本 Y · 钩子 有/无 · 
 
 ## 开场：多轮卡片问询（强制）
 
-正式协作前，用 `AskUserQuestion` **多轮逐项问询**——一次调用只问一个主题，收齐才开工。绝不全量倒问题，绝不在信息未齐时开工。工具不可用时改正文编号列表逐项问，**不得假装已弹卡**。
+正式协作前，用 `AskUserQuestion` **多轮逐项问询**——一次调用只问一个主题（工具上限：单次最多 4 题、每题 2~4 选项，自由输入走 Other；本流程仍严格一项一次），收齐才开工。绝不全量倒问题，绝不在信息未齐时开工。工具不可用时改正文编号列表逐项问，**不得假装已弹卡**。
 
 | 卡 | header | 问题与选项 |
 |---|---|---|
