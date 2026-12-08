@@ -45,12 +45,10 @@ if (-not $sopGate) { $sopGate = "<插件根>\bin\sop_gate.py" }
 python $sopGate <cmd> --root <项目根>
 ```
 
-**Python 从哪来（重要）**：闸门脚本零依赖，但必须有解释器。普通 Windows 不一定有可用 `python`（常只是 Microsoft Store 占位入口），因此会话里按 `python` → `py -3` → `python3` 的顺序探测，找到一个能跑的就用；本 skill 示例统一写 `python`。
+**Python 从哪来（重要）**：脚本零依赖但必须有解释器。会话里按 `python` → `py -3` → `python3` 顺序探测（Windows 的 `python` 常只是 Microsoft Store 占位入口），能跑就用；本 skill 示例统一写 `python`。
 
-- 完全找不到解释器时不要在闸门未跑的情况下继续编码，按「软约束降级模式」显式告知用户缺什么（见 `references/failure-playbook.md`）。
-- 用户自己的终端里要跑，可用解释器绝对路径；`doctor` 会报出探测到的解释器。
-- `install-hook` 会把**当前解释器绝对路径**内嵌进 git 钩子，所以即使 PATH 里没有 `python`，钩子仍能跑；重装钩子可重新定位。
-- 只有「内嵌路径失效 + PATH 也没有 python」时才软降级放行，且会打印告警——这是显式降级，不是静默放行。
+- 完全找不到解释器 → 不在闸门未跑时继续编码，显式声明「软约束降级模式」（见 `references/failure-playbook.md`）；`doctor` 会报出探测到的解释器。
+- `install-hook` 把当前解释器**绝对路径**内嵌进 git 钩子（不依赖 PATH）；仅「内嵌路径失效 + PATH 无 python」才告警软降级——显式降级而非静默放行。
 
 VERIFY 回退探测会用**当前解释器名**（避免只有 python3 的机器上写死 python 而失败）。
 
