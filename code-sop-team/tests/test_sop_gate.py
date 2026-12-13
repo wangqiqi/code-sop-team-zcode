@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -34,7 +35,7 @@ PLAN_OK = """<!-- VERIFY: echo all-green -->
 
 | ID | Task | Priority | Status | Acceptance | Target |
 |----|------|----------|--------|------------|--------|
-| TASK-001 | 检查脚本 | P0 | ⬜ | `echo ok` | scripts/ |
+| TASK-001 | 检查脚本 | High | ⬜ | `echo ok` | scripts/ |
 
 **执行顺序**: `TASK-001`
 """
@@ -272,7 +273,7 @@ class GateTest(unittest.TestCase):
             "", "\ufeff<!-- VERIFY: echo ok -->\n",
             "<!-- VERIFY: echo ok -->\n表格坏了\n",
             "<!-- VERIFY: echo ok -->\n| ID | Task |\n|----|----|\n",
-            "<!-- VERIFY: echo ok -->\n| TASK-001 | x | P0 | ⬜ | `echo ok` | a | extra |\n",
+            "<!-- VERIFY: echo ok -->\n| TASK-001 | x | High | ⬜ | `echo ok` | a | extra |\n",
             "\x00\x01 garbage\n",
         ]
         cmds = [["status"], ["doctor"], ["plan-check"], ["gate-check"],
@@ -310,9 +311,9 @@ class GateTest(unittest.TestCase):
     def test_28_duplicate_task_ids_fail_closed(self):
         """重复 TASK ID 不能被后者覆盖造成假完成。"""
         dup = self._approved_plan().replace(
-            "| TASK-001 | 检查脚本 | P0 | ⬜ | `echo ok` | scripts/ |",
-            "| TASK-001 | 已完成 | P0 | ✅ | `echo ok` | scripts/ |\n"
-            "| TASK-001 | 未完成 | P0 | ⬜ | `echo ok` | scripts/ |")
+            "| TASK-001 | 检查脚本 | High | ⬜ | `echo ok` | scripts/ |",
+            "| TASK-001 | 已完成 | High | ✅ | `echo ok` | scripts/ |\n"
+            "| TASK-001 | 未完成 | High | ⬜ | `echo ok` | scripts/ |")
         self.write_plan(dup)
         for cmd in (["plan-check"], ["verify"]):
             r = self.run_gate(*cmd)
@@ -321,7 +322,7 @@ class GateTest(unittest.TestCase):
 
     def test_29_ambiguous_status_fails_closed(self):
         """⬜ + ✅ 混写不能既算活跃又算完成。"""
-        amb = self._approved_plan().replace("| P0 | ⬜ |", "| P0 | ⬜ ✅ |")
+        amb = self._approved_plan().replace("| High | ⬜ |", "| High | ⬜ ✅ |")
         self.write_plan(amb)
         for cmd in (["plan-check"], ["verify"]):
             r = self.run_gate(*cmd)
@@ -460,6 +461,129 @@ class GateTest(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("钩子脚本路径失效", r.stdout)
         self.assertIn("钩子解释器失效", r.stdout)
+
+    # ---- 自引用拦截 / 零命中告警 / verify 复用与互斥（v2.7.0 缺口收编）----
+
+    def test_43_task_verify_rejects_self_reference(self):
+        """验收命令调用闸门自身 = fork 炸弹，必须拦截（实战复盘回归）。"""
+        self.write_plan(PLAN_OK.replace("`echo ok`", "`python sop_gate.py task-verify TASK-001`"))
+        r = self.run_gate("task-verify", "TASK-001")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("自引用", r.stdout + r.stderr)
+
+    def test_44_word_boundary_no_false_positive(self):
+        """词边界匹配：test_sop_gate.py 等运行器文件名不触发自引用拦截。"""
+        self.write_plan(PLAN_OK.replace("`echo ok`", "`echo test_sop_gate.py`"))
+        r = self.run_gate("task-verify", "TASK-001")
+        self.assertEqual(r.returncode, 0)
+        self.assertNotIn("自引用", r.stdout + r.stderr)
+
+    def test_45_zero_output_warning(self):
+        """退出码 0 但零输出的验收命令必须打告警（静默空过防线）。"""
+        self.write_plan(PLAN_OK.replace("`echo ok`", '`python -c "pass"`'))
+        r = self.run_gate("task-verify", "TASK-001")
+        self.assertEqual(r.returncode, 0)
+        combined = r.stdout + r.stderr
+        self.assertIn("WARN", combined)
+        self.assertIn("0 命中", combined)
+
+    def test_46_verify_reuse_same_head(self):
+        """--reuse：同 HEAD+同工作区指纹+同 VERIFY 命令复用；任一变化即重跑（假 PASS 防线）。"""
+        self.write_plan(PLAN_OK)
+        self.run_gate("approve", check=True)
+        self.mark_done()
+        # 建 initial commit：让 HEAD 非空，才能测「HEAD 变更 → 不复用」分支
+        subprocess.run(["git", "add", "-A"], cwd=str(self.tmp), check=False, capture_output=True)
+        subprocess.run(["git", "commit", "-q", "-m", "init", "--allow-empty"],
+                       cwd=str(self.tmp), check=False, capture_output=True)
+        self.run_gate("verify", check=True)
+        r2 = self.run_gate("verify", "--reuse")
+        self.assertEqual(r2.returncode, 0)
+        self.assertIn("REUSED", r2.stdout)
+        # 维度一：未提交的工作区改动（脏指纹变化）→ 不复用，防静默假 PASS
+        probe = self.tmp / "probe.txt"
+        probe.write_text("dirty", encoding="utf-8")
+        r3 = self.run_gate("verify", "--reuse")
+        self.assertNotIn("REUSED", r3.stdout)
+        self.assertIn("PASS", r3.stdout)
+        probe.unlink()
+        # 维度二：HEAD 变更（新 commit）→ 不复用
+        subprocess.run(["git", "add", "-A"], cwd=str(self.tmp), check=False, capture_output=True)
+        subprocess.run(["git", "commit", "-q", "-m", "second", "--allow-empty"],
+                       cwd=str(self.tmp), check=False, capture_output=True)
+        r4 = self.run_gate("verify", "--reuse")
+        self.assertNotIn("REUSED", r4.stdout)
+        self.assertIn("PASS", r4.stdout)
+
+    def test_47_verify_lock_blocks_concurrent(self):
+        """verify 互斥锁：另一重量级验证持锁时必须失败，不并发重跑。"""
+        self.write_plan(PLAN_OK)
+        self.run_gate("approve", check=True)
+        self.mark_done()
+        lock = self.tmp / ".zcode/sop/verify.lock"
+        lock.mkdir(parents=True, exist_ok=True)
+        (lock / "owner.json").write_text(
+            json.dumps({"pid": os.getpid(), "ts": time.time()}), encoding="utf-8")
+        try:
+            r = self.run_gate("verify")
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("互斥", r.stdout + r.stderr)
+        finally:
+            shutil.rmtree(lock, ignore_errors=True)
+
+    def test_48_verify_rejects_self_referencing_command(self):
+        """VERIFY 写成调用闸门自身同样拦截（出口闸递归防线）。"""
+        self.write_plan(PLAN_OK.replace("echo all-green", "python sop_gate.py verify"))
+        self.run_gate("approve", check=True)
+        r = self.run_gate("verify")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("自引用", r.stdout + r.stderr)
+
+    @unittest.skipIf(os.name == "nt", "Windows 无 0 信号语义，死进程判定不可用")
+    def test_49_verify_lock_dead_owner_cleared(self):
+        """持锁进程已死的残留锁：清掉并立即重试（清理成功不消耗等待预算）。"""
+        self.write_plan(PLAN_OK)
+        self.run_gate("approve", check=True)
+        self.mark_done()
+        lock = self.tmp / ".zcode/sop/verify.lock"
+        lock.mkdir(parents=True, exist_ok=True)
+        # 超出 pid_max 的 pid 必然不存在 = 崩溃残留
+        (lock / "owner.json").write_text(
+            json.dumps({"pid": 2149999999, "ts": time.time()}), encoding="utf-8")
+        r = self.run_gate("verify")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse(lock.exists(), "verify 结束后应释放自己的锁")
+
+    def test_50_reuse_requires_git_head(self):
+        """非 git 提交态（无 HEAD）拒绝复用：无法判定基线是否变化时宁可重跑。"""
+        self.write_plan(PLAN_OK)
+        self.run_gate("approve", check=True)
+        self.mark_done()
+        r = self.run_gate("verify", "--reuse")
+        self.assertEqual(r.returncode, 0)
+        self.assertNotIn("REUSED", r.stdout)
+        self.assertIn("完整重跑", r.stdout)
+
+    def test_51_sprint_close_archives_and_resets(self):
+        """收口命令化：全 ✅ 才归档快照并重置面板；有未完成任务拒绝。"""
+        self.write_plan(PLAN_OK)
+        self.run_gate("approve", check=True)
+        self.mark_done()
+        r = self.run_gate("sprint-close")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("CLOSED", r.stdout)
+        arch = list((self.tmp / ".zcode/sop/archive").glob("*.md"))
+        self.assertEqual(len(arch), 1)
+        self.assertIn("TASK-001", arch[0].read_text(encoding="utf-8"))
+        reset = self.plan.read_text(encoding="utf-8")
+        self.assertNotIn("| TASK-001 | 检查脚本 |", reset, "重置后的面板不应保留原 Sprint 任务行")
+        self.assertIn("SPRINT_STATUS: closed", reset)
+        # 有未完成任务时拒绝收口
+        self.write_plan(PLAN_OK)
+        self.run_gate("approve", check=True)
+        r2 = self.run_gate("sprint-close")
+        self.assertEqual(r2.returncode, 1)
+        self.assertIn("未完成", r2.stdout + r2.stderr)
 
 
 if __name__ == "__main__":

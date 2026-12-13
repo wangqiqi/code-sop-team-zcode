@@ -1,6 +1,6 @@
 ---
 name: ux-design
-version: 1.1.0
+version: 1.2.0
 description: Information architecture, interaction flows, six-state design, visual tokens and usability audits.
 name_en: UX Design
 name_zh: UX 设计
@@ -25,6 +25,7 @@ argument-hint-zh: 页面、导航或体验问题
 | Dashboard / 列表页 / 表单 | `references/six-states.md` ← **漏态=看起来完成了其实没做** |
 | UI Sprint 收尾、多角色权限可见性 | `references/usability-audit.md` |
 | 设计规范缺失、各页面各写一套 | `references/visual-tokens.md` |
+| 接入现成组件库、样式覆盖失控、渐变/发光滥用 | `references/visual-tokens.md`（组件库合规 + CSS 工艺禁令） |
 
 ## 四份清单
 
@@ -32,8 +33,8 @@ argument-hint-zh: 页面、导航或体验问题
 |---|---|---|
 | `references/ia-and-flow.md` | Garrett 五层定位、IA 三规则、角色入口表、交互四要素、分支点 | 一个功能一个主入口，深度 ≤3 |
 | `references/six-states.md` | 首次空 / 筛选空 / 加载 / 错误 / 成功 / 无权限 + 长任务 | 六个态缺一个就是 bug |
-| `references/visual-tokens.md` | 间距字号色板层级圆角、三条硬规矩 | 组件里不出现 magic number |
-| `references/usability-audit.md` | 11 项走查清单，带 Blocker/High 分级 | 只隐藏按钮计 Blocker |
+| `references/visual-tokens.md` | 间距字号色板层级圆角、硬规矩、组件库合规、CSS 工艺禁令 | 组件里不出现 magic number |
+| `references/usability-audit.md` | 15 项走查清单 + Nielsen 十启发式映射 + 截图协议，带 Blocker/High 分级 | 只隐藏按钮计 Blocker |
 
 ## 输出格式（回传主理人）
 
@@ -58,4 +59,4 @@ argument-hint-zh: 页面、导航或体验问题
 
 **铁律**：设计结论要能落到「具体界面 + 具体状态 + 具体值」。说"整体感觉不够清爽"不算结论，说"列表页间距从 12 统一到 16，卡片圆角从 8 收到 6"才算。
 
-> 来源：Super Cursor `ux` / `ia` skill + `rules/execution/ux.mdc`（Garrett 分层）+ `delivery` §视觉走查
+> 来源：Super Cursor `ux` / `ia` skill + `rules/execution/ux.mdc`（Garrett 分层）+ `delivery` §视觉走查 + Nielsen 十启发式 + WCAG 2.1/2.2 AA + 外部设计系统审查设定（2026-12 去语境化吸收）

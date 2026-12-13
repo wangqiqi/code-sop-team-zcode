@@ -1,11 +1,11 @@
 ---
 name: release-ops
-version: 1.0.0
-description: Git discipline, four release strategies with semver, deployment playbook, project scaffolding and long-horizon three-layer planning.
+version: 1.1.0
+description: Git discipline, multi-branch batch merges, four release strategies with semver, deployment playbook, project scaffolding and long-horizon three-layer planning.
 name_en: Release & Ops
 name_zh: 发版与运维
-description_en: Git discipline, four release strategies with semver, deployment playbook, project scaffolding and long-horizon three-layer planning.
-description_zh: Git 纪律、发版四选一与 semver、部署手册、脚手架与长程三层规划。
+description_en: Git discipline, multi-branch batch merges, four release strategies with semver, deployment playbook, project scaffolding and long-horizon three-layer planning.
+description_zh: Git 纪律与多分支批量收编、发版四选一与 semver、部署手册、脚手架与长程三层规划。
 user-invocable: true
 argument-hint: Release action, e.g. release, tag, scaffold
 argument-hint-en: Release action, e.g. release, tag, scaffold
@@ -20,7 +20,7 @@ argument-hint-zh: 发版动作，如 发版/打 tag/脚手架
 
 | 参考 | 何时用 | 角色 |
 |---|---|---|
-| `references/git-discipline.md` | 每次 commit / push / 合并前 | 主理人驱动；事务官只读核对 |
+| `references/git-discipline.md` | 每次 commit / push / 合并前；多分支批量收编 | 主理人驱动；事务官只读核对 |
 | `references/release-playbook.md` | Sprint 全 ✅ 要出口、要打 tag、整理 CHANGELOG | 发版官（毕达成） |
 | `references/ops-deploy.md` | 改 compose / `.env.example` / nginx / 部署文档 | 主理人执行，事务官核对 |
 | `references/scaffold.md` | 空仓库起项目、已有项目补脚本与审计 | 主理人（须用户确认） |

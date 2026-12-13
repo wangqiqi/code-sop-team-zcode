@@ -41,7 +41,7 @@
 
 ### 各栈的具体检查点
 
-按文件类型查 `stack-conventions` 的对应文件（`web-frontend.md` / `backend.md` / `systems.md`），每个栈都有「通用铁律」与「完成判据」两节，那里能看到该栈典型的依赖倒置写法。
+按文件类型查 `stack-conventions` 的对应文件（`web-frontend.md` / `backend.md` / `systems.md`）的「完成判据」节，通用铁律见 stack-conventions 的 SKILL.md——那里能看到该栈典型的依赖倒置写法。
 
 ## 三、接口契约
 

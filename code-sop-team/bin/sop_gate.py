@@ -17,7 +17,10 @@ sop_gate.py — 代码工程 SOP 专家团的跨平台硬约束闸门。
   python sop_gate.py plan-check [--root PATH]               plan 完整性检查（开工前）
   python sop_gate.py task-verify [TASK_ID] [--evidence "证据"] [--root PATH]
                                                             单任务验收（fail-closed；人工验收须留证）
-  python sop_gate.py verify    [--force] [--root PATH]      Sprint / 打版前全量验收（默认要求任务全部 ✅）
+  python sop_gate.py verify    [--force] [--reuse] [--root PATH]
+                                                            Sprint / 打版前全量验收（默认要求任务全部 ✅；
+                                                            --reuse 同 HEAD+同工作区指纹+同 VERIFY 命令 1h 内复用上次 PASS；
+                                                            运行期持重验证互斥锁 verify.lock，并发第二个 verify 直接失败）
   python sop_gate.py next-task [--apply] [--root PATH]     找出下一个 ACTIVE 任务（--apply 写回 ACTIVE/NEXT）
   python sop_gate.py followup  [TASK_ID] [--reset] [--root PATH]
                                                             查看/清零补丁循环计数（同一 TASK 连续失败轮次，≥2 应转 SPIKE）
@@ -30,6 +33,7 @@ sop_gate.py — 代码工程 SOP 专家团的跨平台硬约束闸门。
   python sop_gate.py friction-report [--root PATH]         汇总摩擦数据（通过率/轮次/返工 TOP/SPIKE 建议）
   python sop_gate.py install-hook [--root PATH]            安装可选 git pre-commit 硬闸门
   python sop_gate.py uninstall-hook [--root PATH]          卸载 git pre-commit 硬闸门
+  python sop_gate.py sprint-close [--root PATH]            Sprint 收口：任务全 ✅ 后归档 plan 快照并重置面板
 
 退出码：0 = OK / PASS；1 = BLOCK / FAIL；2 = 参数或环境错误；3 = MANUAL-PENDING（人工验收待留证）。
 """
@@ -37,6 +41,7 @@ sop_gate.py — 代码工程 SOP 专家团的跨平台硬约束闸门。
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -98,22 +103,22 @@ PLAN_TEMPLATE = """<!-- 代码工程 SOP 工作副本 · 由 sop_gate.py init �
 
 ---
 
-## Active sprint · SPRINT-01 Example
+## Active sprint · SPRINT-001 Example
 
-（有进行中 Sprint 时保留本区块；全部 ✅ 后整段删除。）
+（有进行中 Sprint 时保留本区块；全部 ✅ 后跑 `python "$SOP_GATE" sprint-close`——自动归档快照并重置面板，不手工删。）
 
 **Goal**: （能力/模块交付，不要写「打 tag / merge」这类出口动作）
 
 **Done when**:
 
-- [ ] P0 tasks ✅ · `python <专家bin>/sop_gate.py verify`
+- [ ] Blocker/High tasks ✅ · `python <专家bin>/sop_gate.py verify`
 - [ ] （可选）交付走查无 Blocker
 
 **Out of scope**: （明确边界，防漂移）
 
 | ID | Task | Priority | Status | Acceptance | Target |
 |----|------|----------|--------|------------|--------|
-| TASK-001 | 示例任务 | P0 | ⬜ | `python -c "print('ok')"` | `src/` |
+| TASK-001 | 示例任务 | High | ⬜ | `python -c "print('ok')"` | `src/` |
 
 **执行顺序**: `TASK-001`
 
@@ -123,7 +128,7 @@ PLAN_TEMPLATE = """<!-- 代码工程 SOP 工作副本 · 由 sop_gate.py init �
 
 | 候选 | Goal | 依赖 |
 |------|------|------|
-| SPRINT-02 | （待规划） | — |
+| SPRINT-002 | （待规划） | — |
 """
 
 HOOK_BODY = """{HOOK_MARK_BEGIN}
@@ -505,8 +510,11 @@ def run_cmd(cmd: str, cwd: Path) -> int:
     try:
         proc = subprocess.Popen(cmd, **kwargs)
         out, _ = proc.communicate(timeout=timeout or None)
-        if out:
-            print(out.decode("utf-8", errors="replace"), end="")
+        text = out.decode("utf-8", errors="replace") if out else ""
+        if text:
+            print(text, end="")
+        if proc.returncode == 0 and not text.strip():
+            print("WARN: 命令退出码 0 但无任何输出（0 命中）——确认它真的执行了断言，而非静默空过（守卫见 gate-semantics）", file=sys.stderr)
         return proc.returncode
     except subprocess.TimeoutExpired:
         _kill_process_tree(proc)
@@ -533,8 +541,11 @@ def run_cmd(cmd: str, cwd: Path) -> int:
             p2 = subprocess.Popen(args, cwd=str(cwd), stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT)
             out, _ = p2.communicate(timeout=timeout or None)
-            if out:
-                print(out.decode("utf-8", errors="replace"), end="")
+            text = out.decode("utf-8", errors="replace") if out else ""
+            if text:
+                print(text, end="")
+            if p2.returncode == 0 and not text.strip():
+                print("WARN: 命令退出码 0 但无任何输出（0 命中）——确认它真的执行了断言，而非静默空过（守卫见 gate-semantics）", file=sys.stderr)
             return p2.returncode
         except subprocess.TimeoutExpired:
             _kill_process_tree(p2)
@@ -549,6 +560,20 @@ def run_cmd(cmd: str, cwd: Path) -> int:
 # ---------------------------------------------------------------------------
 
 GITIGNORE_ENTRY = ".zcode/sop/"
+
+_SELF_REF_RE = re.compile(r"\bsop_gate\.py\b")
+
+
+def _reject_self_reference(cmd: str, where: str) -> Optional[str]:
+    """验收/VERIFY 命令调用闸门脚本自身 = 递归触发闸门（fork 炸弹实战复盘）。
+
+    词边界匹配：test_sop_gate.py 等测试运行器文件名不受影响。
+    """
+    if cmd and _SELF_REF_RE.search(cmd):
+        return (f"FAIL: {where}命令引用了闸门脚本自身（sop_gate.py）—— 自引用会递归触发闸门，"
+                "曾造成验收 fork 炸弹。请直接执行真正的测试/校验命令；"
+                "确需对闸门脚本做语法校验等静态检查，可写作 sop_gate[.]py 绕开自引用匹配。")
+    return None
 
 
 def _gitignore_covers(line: str) -> bool:
@@ -848,7 +873,7 @@ def cmd_doctor(root: Path) -> int:
     else:
         print("     硬锁: 未安装 git 钩子（可选，install-hook 开启）")
 
-    # 8.5) 回归测试套件（只报存在性，不在 doctor 里跑——43 个用例要 ~60 秒）
+    # 8.5) 回归测试套件（只报存在性，不在 doctor 里跑——52 个用例要 ~60 秒）
     test_file = exp_root / "tests" / "test_sop_gate.py"
     if test_file.exists():
         print(f"OK   回归测试套件: {test_file}（手动运行: python tests/test_sop_gate.py）")
@@ -862,6 +887,26 @@ def cmd_doctor(root: Path) -> int:
     else:
         print("WARN 不在 git 仓库内 — 无法安装钩子、无法 commit")
         warns.append("非 git 仓库")
+
+    # 门禁健康审计（绿灯审计的脚本化部分；审计失败不阻塞主链路）
+    try:
+        pp = plan_path(root)
+        if pp.exists() and pp.is_file():
+            dmeta = parse_meta(read_text(pp))
+            dv = dmeta.get("VERIFY", "")
+            if dv and dv not in ("(none)",):
+                for tok in shlex.split(dv):
+                    if (re.search(r"\.(py|sh|ps1|js|ts|mjs)$", tok)
+                            and not tok.startswith("-") and not Path(tok).is_absolute()
+                            and not (root / tok).exists()):
+                        warns.append(f"VERIFY 引用的脚本不存在: {tok}（陈旧验证风险——先确认验收入口还在）")
+            st = _load_verify_stamp(root)
+            if st:
+                cur_head = _git_head(root)
+                if cur_head and st.get("head") != cur_head:
+                    warns.append("verify-stamp 的 HEAD 与当前不同——上次全量验证结果已过期（--reuse 不会命中，属预期防线）")
+    except Exception:
+        pass
 
     # 结论
     print()
@@ -1180,6 +1225,11 @@ def cmd_task_verify(root: Path, task_id: Optional[str], evidence: Optional[str] 
         return 3
 
     if kind == "exec" and cmd:
+        fail = _reject_self_reference(cmd, "验收")
+        if fail:
+            print(fail, file=sys.stderr)
+            print(f"      当前验收列: {acc}", file=sys.stderr)
+            return 1
         rc = run_cmd(cmd, root)
         with state_lock(root):
             if rc == 0:
@@ -1201,7 +1251,147 @@ def cmd_task_verify(root: Path, task_id: Optional[str], evidence: Optional[str] 
     return 1
 
 
-def cmd_verify(root: Path, force: bool = False) -> int:
+VERIFY_LOCK_NAME = "verify.lock"
+VERIFY_STAMP_NAME = "verify-stamp.json"
+VERIFY_REUSE_WINDOW = 3600.0  # --reuse 有效窗（秒）：同 HEAD + 同 VERIFY 命令
+
+
+def _git_head(root: Path) -> str:
+    try:
+        r = subprocess.run(["git", "rev-parse", "HEAD"], cwd=str(root),
+                           capture_output=True, text=True, timeout=10)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    except Exception:
+        return ""
+
+
+def _worktree_fingerprint(root: Path) -> str:
+    """工作区脏指纹：未提交改动不改变 HEAD，复用判定必须把它算进去。
+
+    返回空串 = git status 失败，无法判定脏态（调用方应拒绝复用）。
+    """
+    try:
+        r = subprocess.run(["git", "status", "--porcelain"], cwd=str(root),
+                           capture_output=True, text=True, timeout=10)
+        if r.returncode != 0:
+            return ""
+        return hashlib.sha256(r.stdout.encode("utf-8", "replace")).hexdigest()[:16]
+    except Exception:
+        return ""
+
+
+def _stamp_path(root: Path) -> Path:
+    return sop_dir(root) / VERIFY_STAMP_NAME
+
+
+def _load_verify_stamp(root: Path) -> Optional[Dict[str, object]]:
+    try:
+        data = json.loads(read_text(_stamp_path(root)))
+        return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
+def _save_verify_stamp(root: Path, data: Dict[str, object]) -> None:
+    try:
+        atomic_write(_stamp_path(root), json.dumps(data, ensure_ascii=False, indent=1))
+    except Exception:
+        pass  # stamp 是复用优化，写失败不影响 verify 结论
+
+
+def _lock_owner_pid(lock: Path) -> Optional[int]:
+    try:
+        info = json.loads(read_text(lock / "owner.json"))
+        pid = int(info.get("pid", 0))
+        return pid or None
+    except Exception:
+        return None
+
+
+def _process_alive(pid: int) -> bool:
+    """持锁进程存活判定。Windows 无 0 信号语义，保守视为存活（防误抢活锁）。"""
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        return True
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except OverflowError:
+        return False  # 超出系统 pid 上限，必不存在
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
+@contextmanager
+def verify_lock(root: Path) -> Iterator[None]:
+    """重验证互斥锁：同一仓库同一时刻只允许一个重量级验证。
+
+    与 state_lock 分开：state_lock 只包读-改-写短段；verify 可能跑几分钟。
+    第二个 verify 默认不等待、立即失败（实战：并发重验证互杀进程、污染状态）。
+    需要排队时设环境变量 SOP_VERIFY_LOCK_WAIT=<秒>。
+
+    陈旧判定**不按时间**（verify 合法运行可达分钟级，按时间判会把活锁删掉级联抢占），
+    按**持锁进程存活**：进程活着 = 真并发，不清不抢；进程已死 = 崩溃残留，
+    清掉立即重试（不消耗等待预算）。finally 清理前校验 owner pid 是自己——
+    防止误删抢占者的锁（级联失效防线）。
+    """
+    lock = sop_dir(root) / VERIFY_LOCK_NAME
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        wait = max(0.0, float(os.environ.get("SOP_VERIFY_LOCK_WAIT", "0")))
+    except ValueError:
+        wait = 0.0
+    deadline = time.monotonic() + wait
+    mine_written = False
+    while True:
+        try:
+            lock.mkdir()
+            (lock / "owner.json").write_text(
+                json.dumps({"pid": os.getpid(), "ts": time.time()}), encoding="utf-8")
+            mine_written = True
+            break
+        except FileExistsError:
+            pid = _lock_owner_pid(lock)
+            if pid is not None and _process_alive(pid):
+                if time.monotonic() >= deadline:
+                    print("FAIL: 另一个重量级验证正在运行（verify 互斥锁被占用）——同一仓库同一时刻只跑一个全量验证", file=sys.stderr)
+                    print(f"      持锁进程 pid={pid}；确认其已结束后手动清理: {lock}", file=sys.stderr)
+                    sys.exit(1)
+                time.sleep(0.05)
+                continue
+            # 崩溃残留（无 owner 或持锁进程已死）：清掉立即重试，不消耗等待预算
+            try:
+                (lock / "owner.json").unlink()
+            except OSError:
+                pass
+            try:
+                lock.rmdir()
+            except OSError as e:
+                if time.monotonic() >= deadline:
+                    die(f"验证互斥锁 {lock} 无法清理: {e}", 1)
+                time.sleep(0.05)
+        except OSError as e:
+            die(f"无法创建验证互斥锁 {lock}: {e}", 1)
+    try:
+        yield
+    finally:
+        if mine_written and _lock_owner_pid(lock) == os.getpid():
+            try:
+                (lock / "owner.json").unlink()
+            except OSError:
+                pass
+            try:
+                lock.rmdir()
+            except OSError:
+                pass
+
+
+def cmd_verify(root: Path, force: bool = False, reuse: bool = False) -> int:
     p = plan_path(root)
     if not p.exists():
         print("FAIL: plan 不存在")
@@ -1222,6 +1412,12 @@ def cmd_verify(root: Path, force: bool = False) -> int:
         auto = True
         print(f"WARN: VERIFY 未设置 — 已回退探测到：{v}")
         print(f'      建议固化写回 plan：python sop_gate.py set VERIFY "{v}"')
+
+    fail = _reject_self_reference(v, "VERIFY")
+    if fail:
+        print(fail, file=sys.stderr)
+        print(f"      当前 VERIFY: {v}", file=sys.stderr)
+        return 1
 
     # 前置 0：结构歧义（重复 ID / 状态混写）必须先拦下，否则后面取哪一行都能自圆其说
     for msg in task_structure_issues(text):
@@ -1257,14 +1453,41 @@ def cmd_verify(root: Path, force: bool = False) -> int:
     if pending and force:
         print("WARN: --force 忽略未完成任务：" + ", ".join(pending))
 
-    print("=== verify (Sprint / 打版前全量) ===")
-    if auto:
-        print(f"命令: {v}  [AUTO-DETECTED，非 plan 显式声明]")
-    rc = run_cmd(v, root)
-    if rc == 0:
-        print("PASS: verify 全绿")
-    else:
-        print(f"FAIL: verify 退出码 {rc}")
+    head = _git_head(root)
+    fp = _worktree_fingerprint(root)
+    if reuse:
+        if not head:
+            print("INFO: --reuse 需要 git 仓库（无 HEAD 可判定基线是否变化）—— 完整重跑")
+        elif not fp:
+            print("INFO: --reuse 无法读取工作区状态（git status 失败）—— 完整重跑")
+        else:
+            stamp = _load_verify_stamp(root)
+            try:
+                ts = float(stamp.get("ts")) if stamp else None
+            except (TypeError, ValueError):
+                ts = None
+            if (stamp and ts is not None and stamp.get("head") == head
+                    and stamp.get("fp") == fp and stamp.get("verify") == v
+                    and stamp.get("rc") == 0
+                    and (time.time() - ts) <= VERIFY_REUSE_WINDOW):
+                print(f"REUSED: 同 HEAD、同工作区指纹、同 VERIFY 命令，上次全量验证 PASS @{stamp.get('iso', '?')} —— 跳过重跑（--reuse）")
+                print("      提交或修改代码后请重新完整 verify；复用只省同基线的重复跑。")
+                return 0
+            print("INFO: --reuse 未命中（HEAD/工作区/VERIFY 变更、超时或无有效记录）—— 完整重跑")
+
+    with verify_lock(root):
+        print("=== verify (Sprint / 打版前全量) ===")
+        if auto:
+            print(f"命令: {v}  [AUTO-DETECTED，非 plan 显式声明]")
+        rc = run_cmd(v, root)
+        if rc == 0:
+            print("PASS: verify 全绿")
+            from datetime import datetime
+            _save_verify_stamp(root, {"head": head, "fp": fp, "verify": v, "rc": 0,
+                                      "ts": time.time(),
+                                      "iso": datetime.now().strftime("%Y-%m-%d %H:%M:%S")})
+        else:
+            print(f"FAIL: verify 退出码 {rc}")
     return 0 if rc == 0 else 1
 
 
@@ -1586,6 +1809,46 @@ def cmd_next_task(root: Path, apply: bool = False) -> int:
     return 0
 
 
+def cmd_sprint_close(root: Path) -> int:
+    """Sprint 收口命令化：任务全 ✅ 后归档 plan 完整快照并重置工作面板。
+
+    替代「手工整段删除 Active 区块」——手工删除是实战高频漏项（忘了归档细节、
+    或误删未 ✅ 任务）。本命令做两件事：①快照落 archive/ ②面板重置为空白模板。
+    它只做归档，**不替代出口闸 verify**。
+    """
+    p = plan_path(root)
+    if not p.exists():
+        print("FAIL: plan 不存在")
+        return 1
+    text = read_text(p)
+    main_tasks = [t for t in parse_tasks(text) if re.match(r"^TASK-\d+$", t["id"])]
+    if not main_tasks:
+        print("FAIL: 无可收口的 TASK（plan 未解析到任务行）——收口要求 Sprint 全 ✅")
+        return 1
+    pending = [t["id"] for t in main_tasks if "✅" not in t["status"]]
+    if pending:
+        print("FAIL: 仍有未完成任务，不能收口：" + ", ".join(pending))
+        print("      先 task-verify PASS 并标 ✅；出口验证请跑 verify（本命令只做归档，不替代出口闸）。")
+        return 1
+    from datetime import datetime
+    now = datetime.now()
+    stamp = now.strftime("%Y%m%d-%H%M%S")
+    arch_dir = root / ".zcode/sop/archive"
+    arch_dir.mkdir(parents=True, exist_ok=True)
+    with state_lock(root):
+        text = read_text(p)  # 锁内重读，防并发改写
+        meta = parse_meta(text)
+        sprint = re.sub(r"[^\w.-]", "_", meta.get("SPRINT", "") or "untitled") or "untitled"
+        arch = arch_dir / f"{sprint}-{stamp}.md"
+        atomic_write(arch, f"# 归档 · {sprint} · {now.strftime('%Y-%m-%d %H:%M:%S')}\n\n"
+                           f"> 由 `sprint-close` 自动归档。以下为收口时的完整 plan 快照。\n\n" + text)
+        atomic_write(p, PLAN_TEMPLATE)
+    print("CLOSED: Sprint 已收口 → plan 重置为空白面板")
+    print(f"ARCHIVE: 完整快照 → {arch}")
+    print("NEXT: 下一个 Sprint 由 sprint-planner 重写 Active 区块；候选可从快照的「下一 Sprint 候选」表恢复")
+    return 0
+
+
 def cmd_approve(root: Path, force: bool = False) -> int:
     p = plan_path(root)
     if not p.exists():
@@ -1775,6 +2038,8 @@ def build_parser() -> argparse.ArgumentParser:
     pi.add_argument("--root")
 
     sub.add_parser("status", help="打印状态").add_argument("--root")
+    sub.add_parser("sprint-close",
+                   help="Sprint 收口：任务全 ✅ 后归档 plan 快照并重置面板（不替代 verify）").add_argument("--root")
     sub.add_parser("doctor", help="环境与链路自检（排查为何跑不通）").add_argument("--root")
     sub.add_parser("gate-check", help="run 硬闸门").add_argument("--root")
     sub.add_parser("plan-check", help="plan 完整性检查").add_argument("--root")
@@ -1786,6 +2051,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     pvf = sub.add_parser("verify", help="全量验收（要求任务全部完成）")
     pvf.add_argument("--force", action="store_true", help="忽略未完成任务，仅跑 VERIFY 命令")
+    pvf.add_argument("--reuse", action="store_true",
+                     help="同 HEAD 且同 VERIFY 命令的 1h 内上次 PASS 直接复用（跳过重跑）")
     pvf.add_argument("--root")
 
     pn = sub.add_parser("next-task", help="下一 ACTIVE 任务")
@@ -1857,7 +2124,9 @@ def main() -> int:
         "gate-check": lambda: cmd_gate_check(root),
         "plan-check": lambda: cmd_plan_check(root),
         "task-verify": lambda: cmd_task_verify(root, getattr(args, "task_id", None), getattr(args, "evidence", None)),
-        "verify": lambda: cmd_verify(root, getattr(args, "force", False)),
+        "sprint-close": lambda: cmd_sprint_close(root),
+        "verify": lambda: cmd_verify(root, getattr(args, "force", False),
+                                     getattr(args, "reuse", False)),
         "next-task": lambda: cmd_next_task(root, getattr(args, "apply", False)),
         "followup": lambda: cmd_followup(root, getattr(args, "reset", False), getattr(args, "task_id", None)),
         "approve": lambda: cmd_approve(root, getattr(args, "force", False)),

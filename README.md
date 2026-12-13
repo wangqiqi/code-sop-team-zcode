@@ -9,10 +9,10 @@
 13 位角色（4 常驻 + 9 按需）由主理人按需调度，9 个能力技能覆盖需求、架构、规划、测试、安全与发版，
 四道硬闸门由一个零依赖 Python CLI 执行——**退出码是唯一判据**。
 
-[![Version](https://img.shields.io/badge/version-2.6.2-2b7fff?style=flat-square)](https://github.com/wangqiqi/code-sop-team-zcode/releases/tag/v2.6.2)
+[![Version](https://img.shields.io/badge/version-2.7.0-2b7fff?style=flat-square)](https://github.com/wangqiqi/code-sop-team-zcode/releases/tag/v2.7.0)
 [![Platform](https://img.shields.io/badge/platform-ZCode%20Plugin-black?style=flat-square)](#-安装)
 [![Python](https://img.shields.io/badge/python-3.8%2B-3776ab?style=flat-square&logo=python&logoColor=white)](#-状态与运行要求)
-[![Tests](https://img.shields.io/badge/tests-43%20passing-3fb950?style=flat-square)](code-sop-team/tests/test_sop_gate.py)
+[![Tests](https://img.shields.io/badge/tests-52%20passing-3fb950?style=flat-square)](code-sop-team/tests/test_sop_gate.py)
 [![Subagents](https://img.shields.io/badge/subagents-12-8250df?style=flat-square)](#-团队阵容)
 [![Skills](https://img.shields.io/badge/skills-9-f0883e?style=flat-square)](#-技能清单)
 
@@ -161,21 +161,22 @@ rm -f  ~/.zcode/bin/sop_gate.py ~/.zcode/tests/test_sop_gate.py
 | `/product-spec` | 需求说不清时先把目标、验收标准与 Out of scope 冻结 |
 | `/architecture-design` | 分层、边界、依赖方向、要不要重构 |
 | `/ux-design` | 页面结构、交互流程、六态、视觉 token |
-| `/quality-checklists` | 安全 / API / 测试 / 性能 / 补丁循环专项检查 |
+| `/quality-checklists` | 安全 / API / 测试 / 性能 / 补丁循环 / 文档卫生专项检查 |
 | `/delivery-contracts` | 交付七维验收、测试报告、使用说明书 |
-| `/release-ops` | Git 纪律、发版四选一、semver、脚手架 |
+| `/release-ops` | Git 纪律与多分支收编、发版四选一、semver、脚手架 |
+| `/stack-conventions` | 各语言/框架编码约定与完成判据（TS/React/Python/Go/Rust…） |
 
 ## 🛠️ 技能清单
 
 | 技能 | 作用与内置方法 |
 |------|----------------|
-| `sop-team` | 主理人编排：**第 0 步环境自检**、5 张开场卡（人格/项目/需求/阵容/目录）、路由表、Phase 0–5、Workflow 0/A–J、12 份角色手册按需派单、异常兜底矩阵 |
-| `sop-gate` | 四道硬闸执行器：`init` `gate-check` `plan-check` `task-verify` `verify` `next-task` `followup` `approve` `set` `doctor` + 可选 git pre-commit |
+| `sop-team` | 主理人编排：**第 0 步环境自检**、5 张开场卡（人格/项目/需求/阵容/目录）、路由表、Phase 0–5、Workflow 0/A–K（含全仓体检）、12 份角色手册按需派单、异常兜底矩阵 |
+| `sop-gate` | 四道硬闸执行器：`init` `status` `doctor` `gate-check` `plan-check` `task-verify` `verify` `next-task` `followup` `approve` `set` `release-check` `friction-log/report` `install-hook`/`uninstall-hook` `sprint-close` + 可选 git pre-commit |
 | `product-spec` | 需求澄清四问、用户故事、**验收标准可执行化**、MoSCoW、范围谈判 |
 | `architecture-design` | 边界划分、依赖方向、ADR、技术债记账、数据层（schema/迁移/索引/备份/一致性） |
-| `ux-design` | 信息架构、交互流程、**六态设计**、视觉 token、可用性走查 |
+| `ux-design` | 信息架构、交互流程、**六态设计**、视觉 token 与组件库合规、可用性走查（Nielsen 映射 + 截图复核） |
 | `stack-conventions` | TS/JS/ESLint、React/Vue/Svelte/Next、Python/Go/Java、Rust/C/C++ 的编码约定与各栈完成判据 |
-| `quality-checklists` | 安全清单、API 契约、测试分层、调试循环、**补丁循环拦截**、性能手册、重构协议 |
+| `quality-checklists` | 安全清单、API 契约、测试分层、调试循环、**补丁循环拦截**、性能手册、重构协议、文档卫生 |
 | `delivery-contracts` | 交付七维验收、测试报告契约、使用说明书契约 |
 | `release-ops` | Git 纪律、发版四选一 + semver、部署、脚手架、长程三层规划 |
 
@@ -194,7 +195,7 @@ rm -f  ~/.zcode/bin/sop_gate.py ~/.zcode/tests/test_sop_gate.py
 - 状态目录：`<项目根>/.zcode/sop/`（`plan.md`、`evidence.json`、`followup.json`），`init` 会自动写进 `.gitignore`。
 - 项目根探测：`--root` > `SOP_PROJECT_ROOT` > 向上找 `.git` > 当前目录。
 - 运行时：任意 Python 3.8+（纯标准库）。会话里按 `python` → `py -3` → `python3` 探测。
-- 回归自测：`python tests/test_sop_gate.py`（43 个用例，零依赖）。改过闸门脚本后必须全绿。
+- 回归自测：`python tests/test_sop_gate.py`（52 个用例，零依赖）。改过闸门脚本后必须全绿。
 
 ## 💬 常见用法
 

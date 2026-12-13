@@ -25,7 +25,9 @@
 
 - [ ] 新功能域优先补 L1 进 `task-verify`；全量 E2E 归 Sprint Done / nightly — **High**
 - [ ] 客户端小改只跑定向单文件测，不为小改跑全量 L2 / L3 — **Medium**
-- [ ] 服务端 P0 用 L2-core 子集或单文件集成测 — **High**
+- [ ] 服务端 Blocker 级任务用 L2-core 子集或单文件集成测 — **High**
+- [ ] 全链交互（拖拽碰撞/布局计算/真实事件序列）必须 E2E——jsdom 里碰撞管线可零调用，单测绿 ≠ 链路通 — **High**
+- [ ] E2E 冒烟断言不硬编码版本号/环境值（动态读 VERSION 或配置）；产物落盘走临时目录防占名 — **Medium**
 - [ ] 同层不混两套 runner（如 Vitest + Jest 并存）— **Medium**
 
 ## verify 分层
@@ -33,7 +35,7 @@
 | 层 | 归属 | 何时跑 |
 |----|------|--------|
 | L1 | `task-verify` | 每任务收尾 |
-| L2 | 子集 / 集成 | 服务端 P0 |
+| L2 | 子集 / 集成 | 服务端 Blocker 级任务 |
 | L3 | Sprint Done / nightly | 收尾与打版 |
 
 - [ ] 红测停在 L1 即可标 🔧，不为 ✅ 跳过 L1 直跑 L3 — **High**

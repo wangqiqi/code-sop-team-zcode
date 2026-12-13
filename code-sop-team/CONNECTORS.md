@@ -12,5 +12,5 @@
 ## 说明
 
 - 插件**不内置**任何 MCP 配置（没有 `.mcp.json`），装完即用；外部工具是可选增强。
-- 所有技能都在技能末尾写了「If Connectors Available」分支：没有连接器时产出落本地文件与 `plan.md`，功能不打折。
+- 涉及外部产出的技能（product-spec / delivery-contracts / release-ops / sop-team）末尾有「If Connectors Available」分支：没有连接器时产出落本地文件与 `plan.md`，功能不打折。
 - 闸门与验收证据始终以本地 `bin/sop_gate.py` 的退出码为唯一判据，**不因接了外部工具而放宽**。

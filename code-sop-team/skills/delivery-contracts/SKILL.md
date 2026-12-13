@@ -15,7 +15,7 @@ argument-hint-zh: 要交付的 Sprint 或版本
 # 交付契约
 
 **用这个**：功能已绿、上线前的七维走查，以及测试报告、使用说明书这两份可单独发布文档的契约化产出。
-**不是那个**：自动化脚本红/绿 → verify 类 skill；导航与结构规划 → ia/ux；跑全量套件 → test / run。
+**不是那个**：自动化脚本红/绿 → `sop-gate` 的 `verify`；导航与结构规划 → `ux-design`；跑全量套件 → plan 的 `VERIFY` 命令。
 
 ## 何时进入
 
@@ -23,7 +23,7 @@ argument-hint-zh: 要交付的 Sprint 或版本
 |------|------|
 | task-verify / verify 已绿 | 进入七维走查，不重复跑套件 |
 | Sprint Done when 含「delivery 无 Blocker」 | 收尾前完整走一遍 |
-| `/release`（merge / PR）前 | UI/功能 Sprint 建议先走查 |
+| `/release-ops`（merge / PR）前 | UI/功能 Sprint 建议先走查 |
 | 用户说「上线前检查」「生产就绪」「交付验收」 | 立即进入 |
 
 进入前先读项目特化路径（design token、i18n 库、OpenAPI 位置），并扫 Sprint Goal / Done when。

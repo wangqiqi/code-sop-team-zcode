@@ -4,9 +4,10 @@
 
 ## 出口前置
 
-- [ ] 当前 ACTIVE 或本 Sprint P0 全 ✅（或用户明确只做分支收尾）
+- [ ] 当前 ACTIVE 或本 Sprint Blocker 级 TASK 全 ✅（或用户明确只做分支收尾）
 - [ ] `verify` 已实际执行且 PASS；无意外脏文件、无密钥
 - [ ] UI / 功能类 Sprint：建议先做交付走查；有 Blocker 须在提问前报告
+- [ ] 接手老仓库 / 积压多个 Sprint 未发版：先按 git log 对账补齐 CHANGELOG `[Unreleased]` 积压，再走正常打版（实战：曾积压 19 版才补账）
 
 顺序固定：**verify →（建议）交付走查 → 用户 4 选 1 → 执行 → 可选 worktree 清理 → 可选打版**。
 
@@ -14,7 +15,7 @@
 
 | # | 选项 | 前置 | 动作 |
 |---|---|---|---|
-| 1 | 本地 merge | 验收绿 | 切基线分支 → merge feature → 跑 verify → 经用户确认后删本地 feature |
+| 1 | 本地 merge | 验收绿 | 切基线分支 → merge feature → 跑 verify → 经用户确认后删本地 feature；**多分支待合并时按 `git-discipline.md`「多分支批量收编」串行处理** |
 | 2 | Push + PR | 验收绿 | `git push -u origin HEAD` → 建 PR（Summary + Test plan，含任务 ID） |
 | 3 | 保留分支 | 无 | 仅 push 或保持现状；不 merge、不清理 worktree |
 | 4 | 丢弃 | **用户明确打字确认** | 禁止静默 force / reset |
@@ -71,7 +72,7 @@ git tag -l --sort=-version:refname
 
 - [ ] 版本已定 · plan 本版 ✅（若用）
 - [ ] verify 通过 · 无 WIP
-- [ ] 安全面（auth / 密钥 / PII）无 Critical / High 未处理
+- [ ] 安全面（auth / 密钥 / PII）无 Blocker / High 未处理
 - [ ] CHANGELOG `[Unreleased]` 折叠进 `## [x.y.z] - YYYY-MM-DD`（新版在上）
 - [ ] bump manifest（package.json / pyproject.toml / Cargo.toml 等）· 文档同步
 - [ ] 发版 commit：`chore(release): vX.Y.Z`

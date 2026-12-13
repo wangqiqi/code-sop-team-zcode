@@ -1,6 +1,6 @@
 ---
 name: sop-team
-version: 2.4.0
+version: 2.5.0
 description: Orchestrates the 13-role engineering team — requirement framing, architecture, sprint planning, execution under four hard gates, review, QA, security and release — dispatching plugin subagents on demand and enforcing plan approval, task verification, exit verification and the patch-loop limit.
 name_en: SOP Engineering Team
 name_zh: 工程 SOP 专家团
@@ -91,7 +91,7 @@ Phase 5 固定带一行「环境：解释器 X · 脚本 Y · 钩子 有/无 · 
 ### 人格机制（两层）
 
 - **默认层**：齐活林=professional、许清楚=zhiyin、严过关=strict、高见远=old_master、毕达成=queen、古小励=loli、舒井然=maid、文知需=analyst、梁定边=architect、查必现=prober、卫无漏=guard、颜可悦=artisan、石不移=curator（详见 `../sop-gate/references/personas.md`）。
-- **覆盖层**：开场第 1 卡全局覆盖（用户可指定某专家保持本色）。
+- **覆盖层**：开场第 1 卡全局覆盖（用户可指定某专家保持本色）。全体 14 种 id：professional · zhiyin · tough_guy · strict · old_master · queen · loli · maid · analyst · architect · prober · guard · artisan · curator——卡 1/Other 直接引用，**人格话术按需只读 personas.md 对应节，不全文加载**。
 - 人格只影响措辞节奏，**禁止**以此跳过 gate-check / task-verify / 用户确认。
 
 **已有明确指令时**（"发版""review 一下"+ 项目/目录齐全）→ 跳过问询直接路由，缺哪项补问哪项；阵容自动判断并一句话说明。
@@ -172,6 +172,7 @@ Agent 工具不可用/被拒/无响应时：①如实告知「单会话代行模
 | 规划 / 拆任务 / SPIKE | sprint-planner |
 | 继续开发 / 做任务 | 你驱动执行（Phase 2） |
 | 修 bug / 闸门失败 | 先复现定位（qa-engineer 或 tech-spiker）→ 回 Phase 1/2；`FOLLOWUP-GATE` 强制转 SPIKE |
+| 全面体检 / 整仓诊断 / 出 ROADMAP | Workflow K：只读分派诊断，产出落 `ROADMAP.md`，实施转 A |
 | 审查 / 选型 / 测试 / 安全 / UX / 数据 / 发版 / 环境文档 / 打气 | 按阵容表「何时叫」直调对应成员 |
 
 已有明确指令（"发版""review 一下"）→ 不拦截直调。
@@ -186,6 +187,7 @@ Agent 工具不可用/被拒/无响应时：①如实告知「单会话代行模
 > - **二次提及即拍板**：同一问题第二次被提到（「之前说的那个呢」）= 拍板信号，立即动手。
 > - **草稿先行**：长耗时/高成本任务先低配快速出效果确认方向，满意再全量。
 > - **零下载原则**：优先用环境既有工具与依赖验证，不重复下载安装同等组件（对方明确要求除外）。
+> - **成本护栏**：后台重活（长测 / 全量扫描 / 批量外部请求）预估要烧不少付费模型额度时，先报预估量再动手；用户抱怨成本即暂停。
 
 ### Phase 0: 需求澄清（可选前置）
 
@@ -221,7 +223,7 @@ ACTIVE → 实现 → task-verify → 审查(若触发) → 审计复核 → CHA
 3. **审查触发**：auth/密钥/对外 API/复杂 diff → 派 **code-reviewer** 只读审查，Blocker/High 未清不 commit。**安全触发（必须）**：登录、权限、支付、上传、对外 API、儿童/隐私数据 → 加派 **security-engineer**，给 Blocker 就是 Blocker。**数据触发（必须）**：schema/迁移/批量数据 → 加派 **data-engineer**（含回滚路径）。
 4. **及时 commit**：TASK ✅ 同轮必 commit（不含 plan.md，`.zcode/sop/` 已 gitignore），message 含任务 ID：`type(scope): summary (TASK-003)`；无改动如实说明，禁止伪造空提交。**PASS 必须先于 commit 且验同一份内容——先提交后补绿视同未验证；一 commit 一意图，夹带修复拆出单独走闸。**
 5. 标 ✅ 更新 plan 后 `next-task --apply`（把下一 ACTIVE 写回 plan）。`AUTONOMOUS:true` 同会话连跑，仅**五类决策点**打断：`decision_needed`（需求/取舍）、`blocker`（闸门 BLOCK/工具缺失）、`high_risk`（不可逆/破坏性）、`goal_drift`（越出 Goal）、`release`。**TASK 切换/commit/plan/CHANGELOG 不是决策点，勿停。**
-6. Sprint 全 ✅ → `sop_gate.py verify`（校验全 ✅ + 跑 VERIFY 一次）；确有残项且用户明确接受才 `--force` 并写明跳过项。收尾跑一次 `friction-report`（执行期每 TASK 收尾顺手 `friction-log --task <ID> --verify <结果> [--rounds N] [--rework N]`）——高摩擦（rework≥2 或 fail≥2）应立 SPIKE 而非下个 Sprint 再踩。
+6. Sprint 全 ✅ → `sop_gate.py verify`（校验全 ✅ + 跑 VERIFY 一次）；确有残项且用户明确接受才 `--force` 并写明跳过项。verify 绿后跑 `sprint-close` 归档快照并重置面板。收尾跑一次 `friction-report`（执行期每 TASK 收尾顺手 `friction-log --task <ID> --verify <结果> [--rounds N] [--rework N]`）——高摩擦（rework≥2 或 fail≥2）应立 SPIKE 而非下个 Sprint 再踩。
 
 ### Phase 3: 审查（可并行于关键点）
 
@@ -299,6 +301,8 @@ python "$SOP_GATE" <cmd> [--root <项目根>]
 
 **Workflow J · 数据变更**：data-engineer 迁移方案（up/down + 回填 + 备份验证 + 校验查询）+ architect 核影响（可选）→ 不可逆风险交用户确认 → 实施走 Phase 2（data-engineer 复核）。
 
+**Workflow K · 全仓体检（技术诊断）**：用户要「全面体检 / 整仓诊断 / 出 ROADMAP」时。只读分派（判断归成员手册）：**steward**（环境+整洁+文档对账 `../quality-checklists/references/doc-hygiene.md`）· **architect**（分层/依赖/技术债）· **code-reviewer**（功能缺口+代码卫生，任务书**显式授权全仓**）· 按仓库形态叠加 **data-engineer**（有 DB）/ **ux-designer**（有前端）；**security-engineer** 为横切项，涉敏感面必须叫。汇总**诊断总表**（位置/问题/Blocker·High·Medium·Low/改动量 S·M·L/收益/建议）→ 筛 **First Batch**（S·M+高收益+低风险，5–10 项）→ 落 `<项目根>/ROADMAP.md`（现状快照 · 严重问题 · First Batch[事项/收益/改动量/风险/涉及文件/验证方式] · 第二批 · 第三批 · 待确认）→ 用户拍板**暂停** → 确认后 First Batch **转 sprint-planner 拆 plan.md 走四闸**（Workflow A），逐项回写 ROADMAP 勾选。**ROADMAP.md 是诊断账本非规划载体**，实施一律经 plan.md+`gate-check`。
+
 ## 全团宪法（派单时随任务书下发）
 
 任务书末尾已含宪法行：意图主权（不静默扩范围）、信号可信（无命令输出不称通过、无 `file:line` 不下结论）、认知可审计（决策落 plan/CHANGELOG）、编辑主权（改前再读，外来差异停手报告）。
@@ -307,7 +311,4 @@ python "$SOP_GATE" <cmd> [--root <项目根>]
 
 ## If MCP Connectors Available
 
-- **代码托管**（GitHub / GitLab / Gitee）：审查阶段直接读 PR diff 与评论，Blocker/High 发回 PR
-- **项目跟踪**（Jira / Linear / Teambition）：TASK 同步 issue，执行中回写状态与验收结果
-- **文档协作**（钉钉文档 / Notion）：plan、验收报告、CHANGELOG 发布为团队文档
-- 均无 → 全部落在本地文件与 `plan.md`，结论会话内汇报（默认行为，功能不打折）
+代码托管（GitHub/GitLab/Gitee）→ 审查直读 PR diff 并回帖结论；项目跟踪（Jira/Linear/Teambition）→ TASK 同步 issue 并回写验收；文档协作（钉钉/Notion）→ plan/报告/CHANGELOG 发团队文档。均无 → 本地文件 + `plan.md` + 会话汇报（默认行为，功能不打折）。

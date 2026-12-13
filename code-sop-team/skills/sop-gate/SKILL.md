@@ -1,11 +1,11 @@
 ---
 name: sop-gate
 version: 1.3.0
-description: Executes the four hard gates through a zero-dependency Python CLI: init, gate-check, task-verify, verify, next-task, followup, approve, release-check, friction-log/report, doctor and an optional git pre-commit hook.
+description: Executes the four hard gates through a zero-dependency Python CLI: init, status, gate-check, plan-check, task-verify, verify, next-task, followup, approve, set, release-check, friction-log/report, install-hook, uninstall-hook, sprint-close, doctor and an optional git pre-commit hook.
 name_en: SOP Gate — Hard Gates
 name_zh: 硬约束闸门
-description_en: Executes the four hard gates through a zero-dependency Python CLI: init, gate-check, task-verify, verify, next-task, followup, doctor and an optional git pre-commit hook.
-description_zh: 四道硬闸的执行器：init、gate-check、task-verify、verify、followup、doctor 与可选 git pre-commit，跨平台零依赖。
+description_en: Executes the four hard gates through a zero-dependency Python CLI: init, status, gate-check, plan-check, task-verify, verify, next-task, followup, approve, set, release-check, friction-log/report, install-hook, uninstall-hook, sprint-close, doctor and an optional git pre-commit hook.
+description_zh: 四道硬闸执行器：init、status、doctor、gate-check、plan-check、task-verify、verify、next-task、followup、approve、set、release-check、friction-log/report、install-hook、uninstall-hook、sprint-close 与可选 git pre-commit，跨平台零依赖。
 user-invocable: true
 argument-hint: Gate command, e.g. task-verify TASK-002 --evidence "..."
 argument-hint-en: Gate command, e.g. task-verify TASK-002 --evidence "..."
@@ -66,7 +66,7 @@ VERIFY 回退探测会用**当前解释器名**（避免只有 python3 的机器
 | `gate-check` | **run 硬闸门**：PLANNING / PLAN_APPROVED（必须是真实日期）校验 | 0 放行，1 BLOCK |
 | `plan-check` | 开工前 plan 完整性（活跃任务/执行顺序/验收可执行） | 0 OK，1 FAIL |
 | `task-verify [TASK_ID] [--evidence "证据"]` | **单任务验收**：执行验收列命令，fail-closed；人工验收须非空 `--evidence` 留证；失败自动累加补丁循环计数；状态写受原子锁保护 | 0 PASS，1 FAIL，**3 MANUAL-PENDING** |
-| `verify [--force]` | Sprint/打版前全量验收：**默认要求任务全部 ✅**，再跑 plan `VERIFY`；VERIFY 未设时**回退探测**项目验收入口并标 `[AUTO-DETECTED]` | 0 PASS，1 FAIL |
+| `verify [--force] [--reuse]` | Sprint/打版前全量验收：**默认要求任务全部 ✅**，再跑 plan `VERIFY`；VERIFY 未设时**回退探测**项目验收入口并标 `[AUTO-DETECTED]`；`--reuse` 同 HEAD+同工作区指纹+同命令 1h 内复用上次 PASS（无 HEAD/脏态变化不匹配即重跑，绝不静默放行）；运行期持**重验证互斥锁** verify.lock（并发第二个 verify 直接失败；持锁按**进程存活**判定，崩溃残留自动清理；`SOP_VERIFY_LOCK_WAIT=<秒>` 可排队）；验收/VERIFY 命令引用 `sop_gate.py` 自身会被拦截（fork 炸弹防线） | 0 PASS，1 FAIL |
 | `next-task [--apply]` | 找下一个 ACTIVE（跳过 SPIKE/REV/DOC）；`--apply` 把结果写回 ACTIVE/NEXT | 0 |
 | `followup [TASK_ID] [--reset]` | 查看「同一 TASK 连续失败轮次」；`--reset` 清零（可指定任务）。**≥2 轮即补丁循环，应转 SPIKE** | 0 |
 | `approve [--force]` | 用户确认后写入 PLAN_APPROVED、置 PLANNING=false；**前置校验 VERIFY + plan-check** | 0 或 1 BLOCK |
@@ -76,6 +76,7 @@ VERIFY 回退探测会用**当前解释器名**（避免只有 python3 的机器
 | `friction-report` | 汇总摩擦：verify 通过率 / 平均轮次 / 返工 TOP / followup 联动 / 高摩擦任务建议立 SPIKE | 0 |
 | `install-hook` | 可选：装 git pre-commit，提交前强制 **plan-check + gate-check**；**内嵌当前解释器绝对路径**（不依赖 PATH，适配 ZCode 会话解释器） | 0 |
 | `uninstall-hook` | 卸载 git pre-commit | 0 |
+| `sprint-close` | **Sprint 收口命令化**：任务全 ✅ 后把 plan 完整快照落 `archive/<SPRINT>-<时间戳>.md` 并重置面板（替代手工删 Active 区块；不替代 `verify` 出口闸） | 0，1 有残项 |
 
 退出码：`0` OK/PASS；`1` BLOCK/FAIL；`2` 参数/环境错误；`3` MANUAL-PENDING（人工验收待留证）。**任何非 0 都不得继续编码、标 ✅ 或提交。**
 
@@ -96,7 +97,7 @@ Markdown 表格里 `|` 会拆列。验收命令含管道符时，写 `\|` 转义
 
 ### 回归测试套件
 
-`python tests/test_sop_gate.py` 有 43 个用例（标准库 unittest，零依赖），覆盖四道闸门、畸形输入、超时、并发状态锁、钩子内嵌解释器及其失效检测、跨平台与所有历史 bug 的回归。改动闸门脚本后**必须跑全绿**才可打包。每个用例在独立临时 git 仓库中跑，不污染项目。
+`python tests/test_sop_gate.py` 有 52 个用例（标准库 unittest，零依赖），覆盖四道闸门、畸形输入、超时、并发状态锁、钩子内嵌解释器及其失效检测、验收自引用拦截、verify 复用（HEAD/工作区指纹）与互斥锁、Sprint 收口归档、跨平台与所有历史 bug 的回归。改动闸门脚本后**必须跑全绿**才可打包。每个用例在独立临时 git 仓库中跑，不污染项目。
 
 ### 异常、边界与兜底（必读）
 

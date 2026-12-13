@@ -1,11 +1,11 @@
 ---
 name: quality-checklists
-version: 1.0.0
-description: Review checklists for security, API contracts, test layers, debugging loops, the patch-loop stop rule, performance and refactoring protocols.
+version: 1.1.0
+description: Review checklists for security, API contracts, test layers, debugging loops, the patch-loop stop rule, performance, refactoring protocols and documentation hygiene.
 name_en: Quality Checklists
 name_zh: 质量清单
-description_en: Review checklists for security, API contracts, test layers, debugging loops, the patch-loop stop rule, performance and refactoring protocols.
-description_zh: 安全清单、API 契约、测试分层、调试循环、补丁循环拦截、性能手册与重构协议。
+description_en: Review checklists for security, API contracts, test layers, debugging loops, the patch-loop stop rule, performance, refactoring protocols and documentation hygiene.
+description_zh: 安全清单、API 契约、测试分层、调试循环、补丁循环拦截、性能手册、重构协议与文档卫生。
 user-invocable: true
 argument-hint: Risk area to check: security, API, tests, performance
 argument-hint-en: Risk area to check: security, API, tests, performance
@@ -27,12 +27,13 @@ argument-hint-zh: 要检查的风险面，如 安全/API/测试/性能
 | **同一问题修了 ≥2 轮还没好**、想再加个判断绕过 | 补丁循环拦截 |
 | 慢、卡、内存涨、首屏差 | 性能手册 |
 | 重构、删死代码、拆模块 | 重构协议 |
+| 审稿 README / spec / CHANGELOG / PRD、文档预审、文档草稿自检 | 文档卫生 |
 
 合并前审查默认叠加安全 + 测试两份；改到接口面再叠加 API 契约。信号不清时先扫一遍，扫完再决定深查到哪一层。
 
-**补丁循环拦截是唯一一份「叫停」清单**——其余六份判断代码对不对，它判断**现在该不该继续改**。
+**补丁循环拦截是唯一一份「叫停」清单**——其余七份判断代码对不对，它判断**现在该不该继续改**。
 
-## 7 份清单
+## 8 份清单
 
 | 文件 | 查什么 | 主用角色 |
 |------|--------|----------|
@@ -43,6 +44,7 @@ argument-hint-zh: 要检查的风险面，如 安全/API/测试/性能
 | `references/debug-loop.md` | 复现→假设→隔离→验证→记录、模式聚类、停止与升级判据 | tech-spiker |
 | `references/perf-playbook.md` | 测量优先、常见瓶颈、输出格式 | tech-spiker |
 | `references/refactor-protocol.md` | 小步可验证、最小 diff、死代码删除协议、禁止项 | code-reviewer |
+| `references/doc-hygiene.md` | 文档审稿七维：准确性/一致性/时效性/结构/冗余/可读性/合规 | code-reviewer · engineering-steward |
 
 ## 与四道闸门的关系
 

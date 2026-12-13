@@ -1,4 +1,4 @@
-# 安装说明（ZCode 版 code-sop-team v2.4.0）
+# 安装说明（ZCode 版 code-sop-team v2.7.0）
 
 13 人工程 SOP 专家团：12 个子智能体 + 9 个技能 + 零依赖闸门 CLI。
 
@@ -13,7 +13,7 @@
 解压本包后，把对应内容复制到用户级资源目录（目录不存在就新建）：
 
 ```bash
-unzip code-sop-team-zcode-v2.4.0.zip
+unzip code-sop-team-zcode-v2.7.0.zip
 mkdir -p ~/.zcode/skills ~/.zcode/agents ~/.zcode/bin ~/.zcode/tests
 
 cp -r code-sop-team/skills/*               ~/.zcode/skills/
@@ -25,7 +25,7 @@ cp    code-sop-team/tests/test_sop_gate.py ~/.zcode/tests/
 Windows（PowerShell）等价：
 
 ```powershell
-Expand-Archive code-sop-team-zcode-v2.4.0.zip
+Expand-Archive code-sop-team-zcode-v2.7.0.zip
 New-Item -Force -ItemType Directory ~/.zcode/skills, ~/.zcode/agents, ~/.zcode/bin, ~/.zcode/tests | Out-Null
 
 Copy-Item -Recurse -Force code-sop-team\skills\*               ~/.zcode\skills\
