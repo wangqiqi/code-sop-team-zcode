@@ -1,6 +1,6 @@
 ---
 name: architecture-design
-version: 1.1.0
+version: 1.1.1
 description: Module boundaries, dependency direction, ADRs, technical-debt accounting and the data layer (schema, migration, index, backup, consistency).
 name_en: Architecture Design
 name_zh: 架构设计

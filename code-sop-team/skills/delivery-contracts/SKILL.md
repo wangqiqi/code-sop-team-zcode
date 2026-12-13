@@ -1,6 +1,6 @@
 ---
 name: delivery-contracts
-version: 1.0.0
+version: 1.0.1
 description: Seven-dimension delivery acceptance, test-report contract and user-manual contract for closing a sprint or a release.
 name_en: Delivery Contracts
 name_zh: 交付契约

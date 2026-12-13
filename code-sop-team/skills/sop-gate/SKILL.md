@@ -1,6 +1,6 @@
 ---
 name: sop-gate
-version: 1.3.0
+version: 1.4.0
 description: Executes the four hard gates through a zero-dependency Python CLI: init, status, gate-check, plan-check, task-verify, verify, next-task, followup, approve, set, release-check, friction-log/report, install-hook, uninstall-hook, sprint-close, doctor and an optional git pre-commit hook.
 name_en: SOP Gate — Hard Gates
 name_zh: 硬约束闸门

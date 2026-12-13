@@ -1,6 +1,6 @@
 ---
 name: product-spec
-version: 1.1.0
+version: 1.1.1
 description: Requirement clarification in four questions, user stories, executable acceptance criteria, MVP trade-offs and scope negotiation.
 name_en: Product Spec
 name_zh: 需求规格
