@@ -161,7 +161,7 @@ rm -f  ~/.zcode/bin/sop_gate.py ~/.zcode/tests/test_sop_gate.py
 | `/product-spec` | 需求说不清时先把目标、验收标准与 Out of scope 冻结 |
 | `/architecture-design` | 分层、边界、依赖方向、要不要重构 |
 | `/ux-design` | 页面结构、交互流程、六态、视觉 token |
-| `/quality-checklists` | 安全 / API / 测试 / 性能 / 补丁循环 / 文档卫生专项检查 |
+| `/quality-checklists` | 安全 / API / 测试 / 性能 / 补丁循环 / 删除清理 / 文档卫生专项检查 |
 | `/delivery-contracts` | 交付七维验收、测试报告、使用说明书 |
 | `/release-ops` | Git 纪律与多分支收编、发版四选一、semver、脚手架 |
 | `/stack-conventions` | 各语言/框架编码约定与完成判据（TS/React/Python/Go/Rust…） |
@@ -176,7 +176,7 @@ rm -f  ~/.zcode/bin/sop_gate.py ~/.zcode/tests/test_sop_gate.py
 | `architecture-design` | 边界划分、依赖方向、ADR、技术债记账、数据层（schema/迁移/索引/备份/一致性） |
 | `ux-design` | 信息架构、交互流程、**六态设计**、视觉 token 与组件库合规、可用性走查（Nielsen 映射 + 截图复核） |
 | `stack-conventions` | TS/JS/ESLint、React/Vue/Svelte/Next、Python/Go/Java、Rust/C/C++ 的编码约定与各栈完成判据 |
-| `quality-checklists` | 安全清单、API 契约、测试分层、调试循环、**补丁循环拦截**、性能手册、重构协议、文档卫生 |
+| `quality-checklists` | 安全清单、API 契约、测试分层、调试循环、**补丁循环拦截**、性能手册、重构协议、**破坏性操作**、文档卫生 |
 | `delivery-contracts` | 交付七维验收、测试报告契约、使用说明书契约 |
 | `release-ops` | Git 纪律、发版四选一 + semver、部署、脚手架、长程三层规划 |
 

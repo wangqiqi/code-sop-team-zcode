@@ -62,6 +62,7 @@ diff 含支付、webhook、结账、退款、钱包、订单金额时，本节�
 ## 依赖与配置
 
 - [ ] 无已知高危依赖：跑 `npm audit` / `pip audit` / `cargo audit` / Dependabot — **High**
+- [ ] **漏洞三态处置**：每条告警**修复**或进**留痕评审 allowlist**（编号 + 为何现在不能修 + 数量上限）二选一，禁止静默放行；静默调大 allowlist 上限属明令禁止 — **High**
 - [ ] 已知 Critical / High 未缓解不得合并（或在 PR 记录已接受风险）— **High**
 - [ ] 授权口径：直接依赖与 vendor 为宽松许可，传递树无未接受的 GPL / AGPL — **High**
 - [ ] vendor / submodule 含 LICENSE + 溯源说明 — **Medium**
@@ -69,6 +70,9 @@ diff 含支付、webhook、结账、退款、钱包、订单金额时，本节�
 - [ ] CORS、CSP、安全 header 符合部署环境 — **High**
 - [ ] 生产配置：debug / verbose 默认关闭，TLS 开启，IAM / DB 账号最小权限 — **High**
 - [ ] 扩展宿主（若有）：能力白名单，默认不加载未允许项 — **High**
+- [ ] allowlist 类防护在依赖的配置/env **缺席时 fail-closed**（拒绝），不做 fail-open 回落 — **High**
+- [ ] 安全结论按**部署形态分叉**定性：隔离部署不成立 ≠ 非隔离部署不成立，不一刀切「成立/不成立」— **Medium**
+- [ ] 批量放开功能开关/解锁配置时，环境级**安全红线单列核对**（生产恒拒绝项、fail-closed 回落），不随「dev 全开」一起放开 — **High**
 
 ## 判定
 
@@ -82,4 +86,4 @@ diff 含支付、webhook、结账、退款、钱包、订单金额时，本节�
 - Blocker / High 未清 → 明确建议「不放行」，不因客气放水。
 - 本清单是判断依据，不替代 `task-verify` 放行。
 
-> 来源：Super Cursor /security
+> 来源：Super Cursor /security + 多项目复盘蒸馏（2026-12 去语境化吸收：漏洞 allowlist 三态 / 部署形态分叉）

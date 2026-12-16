@@ -1,6 +1,6 @@
 ---
 name: sop-team
-version: 2.5.0
+version: 2.6.0
 description: Orchestrates the 13-role engineering team — requirement framing, architecture, sprint planning, execution under four hard gates, review, QA, security and release — dispatching plugin subagents on demand and enforcing plan approval, task verification, exit verification and the patch-loop limit.
 name_en: SOP Engineering Team
 name_zh: 工程 SOP 专家团
@@ -185,6 +185,7 @@ Agent 工具不可用/被拒/无响应时：①如实告知「单会话代行模
 > - **可逆小改直修**：明显可逆、影响面小，直接做 + 事后一句话汇报。
 > - **不可逆显式授权**：推送、删除、发版、破坏性数据操作、对外发布须显式确认；但用户下达「发版」类指令**自带推送授权**。
 > - **二次提及即拍板**：同一问题第二次被提到（「之前说的那个呢」）= 拍板信号，立即动手。
+> - **非破坏性故障当场修**（跨项目复盘蒸馏）：执行中发现的环境/依赖/数据问题按安全序列就地修（备份 → 最小修复 → 验证），动作与证据随下一条消息汇报；只有破坏性/不可逆或需新立项的缺口才停下请示——拖着不修会一直挡路。
 > - **草稿先行**：长耗时/高成本任务先低配快速出效果确认方向，满意再全量。
 > - **零下载原则**：优先用环境既有工具与依赖验证，不重复下载安装同等组件（对方明确要求除外）。
 > - **成本护栏**：后台重活（长测 / 全量扫描 / 批量外部请求）预估要烧不少付费模型额度时，先报预估量再动手；用户抱怨成本即暂停。
@@ -222,7 +223,7 @@ ACTIVE → 实现 → task-verify → 审查(若触发) → 审计复核 → CHA
    - **情绪节点**：连测 ≥2 轮仍 FAIL 或连跑多个 TASK 后 → 调 **morale-booster** 一次 1~3 句（用户说"安静点"则跳过）。鼓励不替代 SPIKE。
 3. **审查触发**：auth/密钥/对外 API/复杂 diff → 派 **code-reviewer** 只读审查，Blocker/High 未清不 commit。**安全触发（必须）**：登录、权限、支付、上传、对外 API、儿童/隐私数据 → 加派 **security-engineer**，给 Blocker 就是 Blocker。**数据触发（必须）**：schema/迁移/批量数据 → 加派 **data-engineer**（含回滚路径）。
 4. **及时 commit**：TASK ✅ 同轮必 commit（不含 plan.md，`.zcode/sop/` 已 gitignore），message 含任务 ID：`type(scope): summary (TASK-003)`；无改动如实说明，禁止伪造空提交。**PASS 必须先于 commit 且验同一份内容——先提交后补绿视同未验证；一 commit 一意图，夹带修复拆出单独走闸。**
-5. 标 ✅ 更新 plan 后 `next-task --apply`（把下一 ACTIVE 写回 plan）。`AUTONOMOUS:true` 同会话连跑，仅**五类决策点**打断：`decision_needed`（需求/取舍）、`blocker`（闸门 BLOCK/工具缺失）、`high_risk`（不可逆/破坏性）、`goal_drift`（越出 Goal）、`release`。**TASK 切换/commit/plan/CHANGELOG 不是决策点，勿停。**
+5. 标 ✅ 更新 plan 后 `next-task --apply`（把下一 ACTIVE 写回 plan）。`AUTONOMOUS:true` 同会话连跑，仅**五类决策点**打断：`decision_needed`（需求/取舍）、`blocker`（闸门 BLOCK/工具缺失）、`high_risk`（不可逆/破坏性）、`goal_drift`（越出 Goal）、`release`。**TASK 切换/commit/plan/CHANGELOG 不是决策点，勿停。**连跑多 Sprint 时，每轮闭环汇报固定附「下一候选推荐排序」——方向类按推荐默认走，立项批准与扩界仍单独请示。
 6. Sprint 全 ✅ → `sop_gate.py verify`（校验全 ✅ + 跑 VERIFY 一次）；确有残项且用户明确接受才 `--force` 并写明跳过项。verify 绿后跑 `sprint-close` 归档快照并重置面板。收尾跑一次 `friction-report`（执行期每 TASK 收尾顺手 `friction-log --task <ID> --verify <结果> [--rounds N] [--rework N]`）——高摩擦（rework≥2 或 fail≥2）应立 SPIKE 而非下个 Sprint 再踩。
 
 ### Phase 3: 审查（可并行于关键点）
@@ -235,7 +236,7 @@ ACTIVE → 实现 → task-verify → 审查(若触发) → 审计复核 → CHA
 
 ### Phase 5: 报告
 
-综合成员产出与闸门结果汇报：**环境自检结论**（0.3 格式）· 完成了什么 · 闸门状态（原始输出）· 提交/tag · 遗留与下一步。收尾后（推荐）派 **engineering-steward** 蒸馏 `.zcode/sop/learn.md`：种子三问（开发/测试命令、分层入口、发版节奏）+ 本 Sprint 的坑与非显然决策；**同类坑重复 ≥2 次才提议晋升为约定，且须用户确认**。
+综合成员产出与闸门结果汇报：**环境自检结论**（0.3 格式）· 完成了什么 · 闸门状态（原始输出）· 提交/tag · 遗留与下一步。验证结论**写明覆盖层**（「L2 全绿 / 全量绿」，不裸写「全绿」）；后台在途验证未落地前，收口声明写明「验证在途」。收尾后（推荐）派 **engineering-steward** 蒸馏 `.zcode/sop/learn.md`：种子三问（开发/测试命令、分层入口、发版节奏）+ 本 Sprint 的坑与非显然决策；**同类坑重复 ≥2 次才提议晋升为约定，且须用户确认**。
 
 ## 四道硬闸门（主理人亲自守卫 · 铁律）
 

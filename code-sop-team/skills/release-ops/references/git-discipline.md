@@ -39,6 +39,7 @@
 
 - [ ] `git status` —— 无 `.env`、密钥、意外大文件
 - [ ] 不 stage 本地工作文件（plan 已在 `.gitignore`）
+- [ ] **暂存集清点**：`git diff --cached --name-only` 只含自己的路径——自己前次失败提交留下的 staged 残留与「他人暂存」同样污染本次提交；多会话共仓**禁 `git add -A`**（会静默卷入他人半成品），用显式路径 add — **High**
 - [ ] `git diff --stat` —— 范围符合当前任务
 - [ ] 任务验收已跑（启用 plan/run 时 `task-verify`）
 - [ ] CHANGELOG `[Unreleased]` 已记用户可见变更（若有）
@@ -74,6 +75,14 @@
 
 分支与 worktree 的删除不因批量收编顺手做——仍按「合并后即删须用户确认」与 Sprint 出口 4 选 1。
 
+## lockfile · 远端核查 · 仓库定位（跨项目复盘蒸馏）
+
+- [ ] lockfile（`uv.lock` / `package-lock.json` / `Cargo.lock` 等）**永不手工合并**——手工解 lock 冲突必错：手工合并清单文件（pyproject / package.json 等）取并集 → 删 lock 重新生成 → 提交；lock 冲突是同步常态不是异常 — **Blocker**
+- [ ] 远端分支核查必须 `git ls-remote --heads`：本地 fetch refspec 可能只跟踪主分支，`git branch -a` / `for-each-ref` 看不到其余远端分支——「还有没有分支没合」「删分支前核对」以 ls-remote 为准 — **High**
+- [ ] 接手仓库第一步定性：**跟上游 or 独立演化**，写进项目记录。跟上游型仓库不做本地版本 bump、不留分叉补丁链，切版本 = 快进到上游 tag，被放弃的本地分支不 cherry-pick 回去；一切改动基于最新上游基线，动工前先同步 — **High**
+- [ ] 依赖 pin 放开前先查 **pin 来历**（上游现行基线还是本地历史遗留），不单方面放开上游现行约束；依赖解析通过 ≠ 运行时兼容，升级后回归受影响链路，升级决策记 CHANGELOG 便于对账 — **High**
+- [ ] pathspec 部分提交遇钩子拦截（并行暂存在场）的合规流程：`git stash push --staged` 保护并行暂存 → 提交 → `git stash apply --index` 恢复 → 恢复前后 blob 指纹逐字节比对 → drop——**不跳钩子**，指纹核验防半成品丢失 — **High**
+
 ## worktree 隔离（可选）
 
 并行任务或功能分支时可用，主 worktree 保持可发布基线。
@@ -94,4 +103,4 @@ git worktree remove <path>
 - `--no-verify` · `--no-gpg-sign`
 - 提交密钥或密钥文件
 
-> 来源：Super Cursor /git + 外部多分支合并纪律（2026-12 去语境化吸收，串行收编/语义合并/逐个验证）
+> 来源：Super Cursor /git + 外部多分支合并纪律（2026-12 去语境化吸收，串行收编/语义合并/逐个验证）+ 多项目复盘蒸馏（2026-12：lockfile / ls-remote 盲区 / 上游定性 / stash 部分提交）

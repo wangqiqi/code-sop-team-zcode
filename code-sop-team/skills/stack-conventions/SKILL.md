@@ -1,6 +1,6 @@
 ---
 name: stack-conventions
-version: 1.0.0
+version: 1.1.0
 description: Coding conventions per language and framework: TS/JS/ESLint, React/Vue/Svelte/Next, Python/Go/Java, Rust/C/C++, with completion criteria for each stack.
 name_en: Stack Conventions
 name_zh: 技术栈约定
@@ -36,6 +36,9 @@ argument-hint-zh: 语言/框架或待检查的文件
 - **提交前必须跑该栈的检查**（lint / type-check / format）。跑不过不算任务完成。
 - **不新增第二套工具链**。已有 runner、formatter、build 系统时不引入同类竞品。
 - **不做顺手格式化**。全库格式化属于独立 TASK，混在功能 PR 里会淹没真实 diff。
+- **formatter 范围排除 vendor/生成目录**。全仓 formatter（`--write .` 类）会把第三方 vendor 树弄脏——范围显式排除，提交前恢复误格式化文件，绝不入库（跨项目复盘蒸馏）。
+- **可再生大资产不入库**（跨项目复盘蒸馏）：可再取的二进制（数据集/权重/大文件）不进 git——仓库只跟踪元数据（url/size/sha256 清单）+ 跨机拉取脚本（含离线校验），`.gitignore` 同步挡落位目录；附带许可红利：不经本仓再分发受限制数据。
+- **空态用显式空值**（跨项目复盘蒸馏）：配置里表达「未部署/无值」用显式空值（null / 省略键），禁止指向占位资源的路径——占位会被程序误加载，显式空让消费方明确跳过。
 - **密钥一律走环境变量**，任何语言的源码里都不许出现凭证。
 
 ## 与其它清单的关系
